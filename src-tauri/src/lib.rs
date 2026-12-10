@@ -145,6 +145,7 @@ const APP_ID: &str = "app.nib.desktop";
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     migrate::from_old_identifier(APP_ID);
+    migrate::credentials(ai::KEYRING_SERVICE);
     let migrations = vec![
         Migration {
             version: 1,

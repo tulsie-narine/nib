@@ -20,7 +20,7 @@
 - [ ] Ran `bun run tauri dev` (or full build) on my machine
 - [ ] Manual smoke test of the change
 
-**Platforms tested:** <!-- macOS / Windows / Linux / n/a -->
+**Platforms tested:** <!-- Windows 11 / Windows 10 -->
 
 ## Checklist
 

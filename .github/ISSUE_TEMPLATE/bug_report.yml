@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time to report a bug. For security issues, use [private reporting](https://github.com/qKitNp/grammar-lol/security/advisories/new) instead.
+        Thanks for taking the time to report a bug. For security issues, use [private reporting](https://github.com/tulsie-narine/nib/security/advisories/new) instead.
   - type: textarea
     id: description
     attributes:
@@ -42,12 +42,11 @@ body:
   - type: dropdown
     id: platform
     attributes:
-      label: Platform
+      label: Windows version
       options:
-        - macOS
-        - Windows
-        - Linux
-        - Multiple / unknown
+        - Windows 11
+        - Windows 10
+        - Not sure
     validations:
       required: true
   - type: input

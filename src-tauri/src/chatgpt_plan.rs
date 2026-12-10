@@ -3,7 +3,7 @@
 //!
 //! This reuses the Codex CLI's OAuth client and the Codex responses endpoint.
 //! It is NOT an official third-party integration, so OpenAI can change or
-//! block it at any time. Restored from the original macOS Grammar.lol.
+//! block it at any time.
 //!
 //! Tokens are kept in Windows Credential Manager. One credential holds at most
 //! 2560 bytes, which the tokens exceed, so the JSON is split across several.
@@ -27,7 +27,7 @@ const REDIRECT_URI: &str = "http://localhost:1455/auth/callback";
 const SCOPE: &str = "openid profile email offline_access api.connectors.read api.connectors.invoke";
 const RESPONSES_URL: &str = "https://chatgpt.com/backend-api/codex/responses";
 
-const KEYRING_SERVICE: &str = "grammar-lol";
+use crate::ai::KEYRING_SERVICE;
 const KEYRING_USER: &str = "chatgpt-plan-session";
 
 /// Models offered on the ChatGPT plan (Codex) surface. Availability depends on
@@ -248,7 +248,16 @@ fn authorize_url(challenge: &str, state: &str) -> String {
 
 fn html(body: &str, status: u16) -> tiny_http::Response<std::io::Cursor<Vec<u8>>> {
     let page = format!(
-        "<!doctype html><html><body style='font-family:system-ui;padding:2rem;text-align:center'>{body}</body></html>"
+        "<!doctype html><html><head><meta charset='utf-8'><title>Nib</title></head>\
+         <body style='margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f5f8;\
+         font-family:system-ui,sans-serif;color:#1b1f29'>\
+         <main style='background:#fff;border:1px solid #e2e5eb;border-radius:20px;padding:40px 48px;\
+         text-align:center;box-shadow:0 12px 32px rgb(16 24 40/.08)'>\
+         <svg width='48' height='48' viewBox='0 0 1024 1024' aria-hidden='true'>\
+         <rect width='1024' height='1024' rx='240' fill='#3352ff'/>\
+         <path d='M276 744V520c0-128 84-204 192-204s192 76 192 204v224' fill='none' stroke='#fff' \
+         stroke-width='128' stroke-linecap='round'/><circle cx='812' cy='744' r='68' fill='#ff6b5b'/></svg>\
+         {body}</main></body></html>"
     );
     tiny_http::Response::from_string(page)
         .with_header(tiny_http::Header::from_bytes(&b"Content-Type"[..], &b"text/html"[..]).unwrap())
@@ -290,17 +299,19 @@ fn wait_for_code(expected_state: &str, cancel: &AtomicBool) -> Result<String, St
             })
             .collect();
         if let Some(err) = params.get("error") {
-            let _ = req.respond(html("<h2>Sign-in failed</h2><p>You can close this tab.</p>", 400));
+            let _ = req.respond(html("<h2 style='margin:20px 0 6px'>Sign-in failed</h2><p style='margin:0;color:#565d6d'>Close this tab and try again from Nib.</p>", 400));
             let desc = params.get("error_description").cloned().unwrap_or_default();
             return Err(format!("ChatGPT sign-in was refused: {err} {desc}"));
         }
         if params.get("state").map(String::as_str) != Some(expected_state) {
-            let _ = req.respond(html("<h2>Sign-in failed</h2><p>Please try again.</p>", 400));
+            let _ = req.respond(html("<h2 style='margin:20px 0 6px'>Sign-in failed</h2><p style='margin:0;color:#565d6d'>Close this tab and try again from Nib.</p>", 400));
             return Err("ChatGPT sign-in didn't match this request. Try again.".into());
         }
         let code = params.get("code").cloned().ok_or("ChatGPT sign-in returned no code")?;
         let _ = req.respond(html(
-            "<h2>Signed in to Grammar.lol</h2><p>You can close this tab.</p><script>setTimeout(()=>window.close(),800)</script>",
+            "<h2 style='margin:20px 0 6px'>Signed in to Nib</h2>\
+             <p style='margin:0;color:#565d6d'>You can close this tab and go back to Nib.</p>\
+             <script>setTimeout(()=>window.close(),800)</script>",
             200,
         ));
         return Ok(code);

@@ -1,13 +1,13 @@
 [package]
-name = "grammar-lol"
+name = "nib"
 version = "0.2.2"
-description = "Grammar.lol — proofread anywhere on Windows with Claude or ChatGPT"
-authors = ["Grammar.lol"]
+description = "Nib: quiet spelling and grammar checks in any Windows app"
+authors = ["Nib contributors"]
 edition = "2021"
 license = "GPL-3.0-only"
 
 [lib]
-name = "grammar_lol_lib"
+name = "nib_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

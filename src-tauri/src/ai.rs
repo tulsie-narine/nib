@@ -11,7 +11,8 @@ use serde::{Deserialize, Serialize};
 use std::{fs, path::PathBuf, time::Duration};
 use tauri::{AppHandle, Manager};
 
-const KEYRING_SERVICE: &str = "grammar-lol";
+/// Credential Manager service that keys and the ChatGPT session are saved under.
+pub(crate) const KEYRING_SERVICE: &str = "nib";
 
 const ANTHROPIC_MESSAGES_URL: &str = "https://api.anthropic.com/v1/messages";
 const ANTHROPIC_MODELS_URL: &str = "https://api.anthropic.com/v1/models";

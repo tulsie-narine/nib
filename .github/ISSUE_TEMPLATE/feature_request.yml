@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest an idea for Grammar.lol
+description: Suggest an idea for Nib
 title: "[Feature]: "
 labels: ["enhancement"]
 body:
@@ -26,13 +26,11 @@ body:
   - type: dropdown
     id: platform
     attributes:
-      label: Target platforms
+      label: Windows version
       multiple: true
       options:
-        - macOS
-        - Windows
-        - Linux
-        - All
+        - Windows 11
+        - Windows 10
   - type: checkboxes
     id: checklist
     attributes:

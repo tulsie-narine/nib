@@ -1,8 +1,8 @@
 # Default owner for the whole repository
-* @qKitNp
+* @tulsie-narine
 
 # Backend / native surface
-/src-tauri/ @qKitNp
+/src-tauri/ @tulsie-narine
 
 # CI and repo automation
-/.github/ @qKitNp
+/.github/ @tulsie-narine

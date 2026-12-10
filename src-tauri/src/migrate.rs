@@ -1,16 +1,25 @@
-//! One-time move of data saved under the app's old identifier.
+//! One-time moves of data saved under names inherited from the project Nib
+//! was forked from.
 //!
-//! Nib used to run as `com.kitn.grammar-lol`, the ID of the project it was
-//! forked from; it now has its own, `app.nib.desktop`. Settings, the
-//! dictionary, fix history and the intro flag live in folders named after the
-//! ID, so copy them across the first time the new ID runs. API keys live in
-//! Credential Manager and don't depend on the ID.
+//! - App data: settings, the dictionary, fix history and the intro flag live
+//!   in folders named after the app ID, which changed to `app.nib.desktop`.
+//!   They're copied across the first time the new ID runs.
+//! - Credentials: API keys and the ChatGPT session moved to the `nib`
+//!   service in Credential Manager. They're moved on every start until none
+//!   are left under the old name.
 
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+/// Previous names, kept only so existing data can be found and moved.
 const OLD_ID: &str = "com.kitn.grammar-lol";
+const OLD_KEY_SERVICE: &str = "grammar-lol";
+
+/// Credentials saved by earlier versions: one per API key, plus the ChatGPT
+/// session, which is split into numbered chunks.
+const KEY_USERS: &[&str] = &["anthropic-api-key", "openai-api-key", "chatgpt-plan-session"];
+const SESSION_USER: &str = "chatgpt-plan-session";
 
 /// Files in the roaming config folder.
 const CONFIG_FILES: &[&str] = &[
@@ -54,6 +63,39 @@ pub fn from_old_identifier(new_id: &str) {
     eprintln!("[migrate] moved data from {OLD_ID} to {new_id}");
 }
 
+/// Move saved credentials from the old Credential Manager service to the new
+/// one. An old entry is deleted only once its copy is saved, and an entry
+/// already saved under the new name is never overwritten.
+pub fn credentials(new_service: &str) {
+    move_credentials(OLD_KEY_SERVICE, new_service);
+}
+
+fn move_credentials(old_service: &str, new_service: &str) {
+    let chunk_prefix = format!("{SESSION_USER}-");
+    let chunks = (0..).map(|i| format!("{chunk_prefix}{i}"));
+    let users = KEY_USERS.iter().map(|u| u.to_string()).chain(chunks);
+    for user in users {
+        let Ok(old) = keyring::Entry::new(old_service, &user) else { continue };
+        let Ok(secret) = old.get_password() else {
+            // Session chunks are numbered from 0 with no gaps.
+            if user.starts_with(&chunk_prefix) {
+                break;
+            }
+            continue;
+        };
+        let Ok(new) = keyring::Entry::new(new_service, &user) else { continue };
+        let saved = match new.get_password() {
+            Ok(_) => true, // already moved, or saved fresh by this version
+            Err(_) => new.set_password(&secret).is_ok(),
+        };
+        if saved {
+            let _ = old.delete_credential();
+        } else {
+            eprintln!("[migrate] couldn't move credential {user}");
+        }
+    }
+}
+
 fn env_dir(var: &str) -> Option<PathBuf> {
     std::env::var_os(var).map(PathBuf::from)
 }
@@ -86,6 +128,30 @@ fn copy_dir(from: &Path, to: &Path) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Uses the real Credential Manager under throwaway service names.
+    #[test]
+    fn moves_credentials_and_keeps_newer_ones() {
+        let (old, new) = ("nib-test-old", "nib-test-new");
+        let set = |svc: &str, user: &str, v: &str| keyring::Entry::new(svc, user).unwrap().set_password(v).unwrap();
+        let get = |svc: &str, user: &str| keyring::Entry::new(svc, user).unwrap().get_password().ok();
+        set(old, "anthropic-api-key", "old-key");
+        set(old, "chatgpt-plan-session", "chunks:2");
+        set(old, "chatgpt-plan-session-0", "part0");
+        set(old, "chatgpt-plan-session-1", "part1");
+        set(old, "openai-api-key", "stale");
+        set(new, "openai-api-key", "fresh");
+
+        move_credentials(old, new);
+
+        assert_eq!(get(new, "anthropic-api-key").as_deref(), Some("old-key"));
+        assert_eq!(get(new, "chatgpt-plan-session-1").as_deref(), Some("part1"));
+        assert_eq!(get(new, "openai-api-key").as_deref(), Some("fresh"));
+        for user in ["anthropic-api-key", "openai-api-key", "chatgpt-plan-session", "chatgpt-plan-session-0", "chatgpt-plan-session-1"] {
+            assert_eq!(get(old, user), None, "{user} left under the old name");
+            let _ = keyring::Entry::new(new, user).unwrap().delete_credential();
+        }
+    }
 
     #[test]
     fn copies_nested_folders_but_not_lock_files() {
