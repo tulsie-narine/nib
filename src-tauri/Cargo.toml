@@ -1,6 +1,6 @@
 [package]
 name = "grammar-lol"
-version = "0.2.1"
+version = "0.2.2"
 description = "Grammar.lol — proofread anywhere on Windows with Claude or ChatGPT"
 authors = ["Grammar.lol"]
 edition = "2021"

@@ -16,6 +16,7 @@ mod badge_click;
 mod chatgpt_plan;
 mod checker;
 mod foreground;
+mod migrate;
 mod watcher;
 
 /// Passed by the autostart entry so a login launch stays in the tray.
@@ -138,8 +139,12 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Must match `identifier` in tauri.conf.json.
+const APP_ID: &str = "app.nib.desktop";
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    migrate::from_old_identifier(APP_ID);
     let migrations = vec![
         Migration {
             version: 1,
