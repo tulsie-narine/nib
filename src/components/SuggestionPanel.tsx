@@ -320,15 +320,17 @@ function Dock({
             {applying && fi === 0 ? <Loader2 size={13} className="animate-spin" /> : f.label || "Delete"}
           </button>
         ))}
-        <span className="flex-1" />
+      </div>
+
+      <div className="mt-2 flex items-center gap-1 -ml-2">
+        <TextBtn onClick={onIgnore} disabled={busy !== null}>
+          <X size={12} /> Dismiss
+        </TextBtn>
         {issue.kind === "Spelling" && (
-          <IconBtn label="Add to dictionary" onClick={onAddWord} disabled={busy !== null}>
-            <BookPlus size={14} />
-          </IconBtn>
+          <TextBtn onClick={onAddWord} disabled={busy !== null}>
+            <BookPlus size={12} /> Add to dictionary
+          </TextBtn>
         )}
-        <IconBtn label="Dismiss" onClick={onIgnore} disabled={busy !== null}>
-          <X size={14} />
-        </IconBtn>
       </div>
     </motion.section>
   );
@@ -346,24 +348,20 @@ function NavBtn({ onClick, label, children }: { onClick: () => void; label: stri
   );
 }
 
-function IconBtn({
-  label,
+function TextBtn({
   onClick,
   disabled,
   children,
 }: {
-  label: string;
   onClick: () => void;
   disabled?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <button
-      title={label}
-      aria-label={label}
       onClick={onClick}
       disabled={disabled}
-      className="h-8 w-8 grid place-items-center rounded-full text-[var(--ink-3)] hover:text-[var(--ink)] hover:bg-[var(--paper)] cursor-pointer disabled:opacity-40"
+      className="h-7 px-2 inline-flex items-center gap-1 rounded-full text-[12px] font-medium text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--paper)] cursor-pointer disabled:opacity-40"
     >
       {children}
     </button>
