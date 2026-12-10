@@ -82,6 +82,6 @@ Rust tests: `cd src-tauri; cargo test`.
 
 **Stack:** Tauri 2 (Rust) · React 19 · TypeScript · Tailwind 4 · Harper for checking · `uiautomation` for reading and fixing fields.
 
-## Credits
+## License
 
-Nib started as a Windows rewrite of [grammar-lol](https://github.com/qKitNp/grammar-lol) by qKitNp. It's released under the same [GPL-3.0 license](LICENSE).
+[GPL-3.0](LICENSE)
