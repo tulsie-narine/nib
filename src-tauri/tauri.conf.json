@@ -1,7 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Grammar.lol",
-  "version": "0.1.0",
+  "productName": "Nib",
+  "mainBinaryName": "Nib",
+  "version": "0.2.0",
   "identifier": "com.kitn.grammar-lol",
   "build": {
     "beforeDevCommand": "bun run dev",
@@ -13,46 +14,59 @@
     "windows": [
       {
         "label": "main",
-        "title": "Grammar.lol",
-        "width": 800,
-        "height": 600,
-        "visible": true
+        "title": "Nib",
+        "width": 820,
+        "height": 660,
+        "visible": true,
+        "minWidth": 600,
+        "minHeight": 500,
+        "center": true,
+        "decorations": false,
+        "shadow": true
       },
       {
-        "label": "overlay",
-        "url": "index.html?window=overlay",
-        "width": 220,
-        "height": 56,
+        "label": "badge",
+        "url": "index.html?window=badge",
+        "width": 24,
+        "height": 24,
         "decorations": false,
         "transparent": true,
         "alwaysOnTop": true,
         "skipTaskbar": true,
         "resizable": false,
         "focus": false,
+        "focusable": false,
         "visible": false,
-        "shadow": false,
-        "acceptFirstMouse": false
+        "shadow": false
+      },
+      {
+        "label": "panel",
+        "url": "index.html?window=panel",
+        "width": 340,
+        "height": 440,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "focus": false,
+        "focusable": false,
+        "visible": false,
+        "shadow": false
       }
     ],
     "security": {
       "csp": null
-    },
-    "macOSPrivateApi": true
-  },
-  "plugins": {
-    "deep-link": {
-      "desktop": {
-        "schemes": [
-          "grammarlol"
-        ]
-      }
     }
   },
   "bundle": {
     "active": true,
-    "targets": "all",
-    "shortDescription": "Proofread anywhere with ChatGPT or SuperGrok",
-    "longDescription": "Grammar.lol proofreads selected text in any app using your ChatGPT or SuperGrok subscription. Double-tap Right Shift to correct grammar in place.",
+    "targets": [
+      "nsis",
+      "msi"
+    ],
+    "shortDescription": "Quiet spelling and grammar checks in any Windows app",
+    "longDescription": "Nib sits in the system tray and marks spelling and grammar as you type, in any Windows app. Checks run on your PC; connect Claude or ChatGPT to rewrite a whole field in one click.",
     "category": "Productivity",
     "icon": [
       "icons/32x32.png",

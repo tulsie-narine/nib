@@ -1,13 +1,17 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capability for the main window",
+  "description": "Capability for Nib windows",
   "windows": [
     "main",
-    "overlay"
+    "badge",
+    "panel"
   ],
   "permissions": [
     "core:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-minimize",
+    "core:window:allow-close",
     "core:window:allow-show",
     "core:window:allow-hide",
     "core:window:allow-set-position",
@@ -19,19 +23,7 @@
       "identifier": "opener:allow-open-url",
       "allow": [
         {
-          "url": "x-apple.systempreferences:*"
-        },
-        {
-          "url": "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
-        },
-        {
-          "url": "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent"
-        },
-        {
           "url": "https://**"
-        },
-        {
-          "url": "http://localhost:*"
         }
       ]
     },
@@ -40,10 +32,7 @@
     "sql:allow-select",
     "sql:allow-load",
     "sql:allow-close",
-    "clipboard-manager:allow-read-text",
     "clipboard-manager:allow-write-text",
-    "deep-link:default",
-    "deep-link:allow-get-current",
     "autostart:default",
     "autostart:allow-enable",
     "autostart:allow-disable",

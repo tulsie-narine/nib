@@ -1,54 +1,88 @@
 @import "tailwindcss";
+@import "@fontsource-variable/figtree/wght.css";
+@import "@fontsource-variable/geist-mono/wght.css";
 
+/*
+ * Nib — bright, calm, out of the way.
+ * White surfaces on a soft grey, one cobalt brand colour, and colour-coded
+ * marks: coral for correctness, blue for clarity.
+ */
 @theme {
-  --color-bg: #f6f5f2;
-  --color-sidebar: #efede8;
-  --color-surface: #ffffff;
-  --color-border: #e6e3dd;
-  --color-border-soft: #efede8;
-  --color-text: #1a1714;
-  --color-text-soft: #5e564e;
-  --color-text-faint: #9a9287;
-  --color-accent: #1db954;
-  --color-accent-soft: #e1f7ec;
-
-  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "Geist Mono", ui-monospace, "SF Mono", monospace;
+  --font-sans: "Figtree Variable", "Segoe UI Variable Text", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, "Cascadia Mono", monospace;
 }
 
 @layer base {
   :root {
-    --bg: var(--color-bg);
-    --sidebar: var(--color-sidebar);
-    --surface: var(--color-surface);
-    --border: var(--color-border);
-    --border-soft: var(--color-border-soft);
-    --text: var(--color-text);
-    --text-soft: var(--color-text-soft);
-    --text-faint: var(--color-text-faint);
-    --accent: var(--color-accent);
-    --accent-soft: var(--color-accent-soft);
+    --paper: #f4f5f8; /* app background */
+    --sheet: #ffffff; /* cards, panels */
+    --ink: #1b1f29;
+    --ink-2: #565d6d;
+    --ink-3: #9299a8;
+    --rule: #e2e5eb;
+    --rule-2: #eceef2;
+
+    --brand: #3352ff;
+    --brand-2: #2440e6;
+    --brand-soft: #eef1ff;
+
+    /* Mark categories */
+    --pen: #e5484d; /* correctness */
+    --pen-soft: #fdeeee;
+    --clarity: #3352ff;
+    --clarity-soft: #eef1ff;
+    --ok: #18a058;
+    --ok-soft: #e7f6ee;
+
+    --shadow-sm: 0 1px 2px rgb(16 24 40 / 0.06);
+    --shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 8px 24px -6px rgb(16 24 40 / 0.12);
+    --shadow-lg: 0 2px 6px rgb(16 24 40 / 0.06), 0 24px 48px -12px rgb(16 24 40 / 0.22);
     color-scheme: light;
   }
 
-  html, body, #root {
+  html,
+  body,
+  #root {
     height: 100%;
   }
 
   body {
     margin: 0;
-    background: var(--bg);
-    color: var(--text);
+    background: var(--paper);
+    color: var(--ink);
     font-family: var(--font-sans);
     font-size: 14px;
     line-height: 1.55;
+    font-feature-settings: "ss01";
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    user-select: none;
+  }
+
+  input,
+  textarea,
+  .selectable {
+    user-select: text;
   }
 
   ::selection {
-    background: color-mix(in srgb, var(--accent) 22%, transparent);
-    color: var(--text);
+    background: var(--brand-soft);
+    color: var(--ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--brand) 55%, transparent);
+    outline-offset: 2px;
+    border-radius: 8px;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--rule);
+    border-radius: 10px;
+    border: 3px solid var(--paper);
   }
 
   html.overlay-window,
@@ -56,12 +90,18 @@
   body.overlay-window #root {
     background: transparent !important;
   }
+}
 
-  @keyframes keyHintClick {
-    0%, 100% { transform: scale(1); }
-    10% { transform: scale(0.92); }
-    20%, 50% { transform: scale(1); }
-    60% { transform: scale(0.92); }
-    70% { transform: scale(1); }
-  }
+/* Headings: tight, confident sans. */
+@utility display {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+/* Primary button fill. */
+@utility btn-brand {
+  background: linear-gradient(180deg, var(--brand), var(--brand-2));
+  color: white;
+  box-shadow: 0 1px 2px rgb(36 64 230 / 0.3), inset 0 1px 0 rgb(255 255 255 / 0.15);
 }

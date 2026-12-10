@@ -1,6 +1,6 @@
-# Contributing to Grammar.lol
+# Contributing to Nib
 
-Thanks for helping improve Grammar.lol. This guide covers setup, workflow, and what makes a good contribution.
+Thanks for helping improve Nib. This guide covers setup, workflow, and what makes a good contribution.
 
 ## Code of conduct
 

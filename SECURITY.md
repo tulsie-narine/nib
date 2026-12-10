@@ -8,10 +8,9 @@ Security fixes are applied to the latest code on `main`. If you are running a re
 
 Please **do not** open a public GitHub issue for security vulnerabilities.
 
-Report privately using one of:
+Report privately through:
 
-1. **[GitHub private vulnerability reporting](https://github.com/qKitNp/grammar-lol/security/advisories/new)** (preferred)
-2. Email: **pranjal19@pm.me** (subject: `grammar-lol security`)
+1. **[GitHub private vulnerability reporting](https://github.com/tulsie-narine/nib/security/advisories/new)** (preferred)
 
 Include as much detail as you can:
 
@@ -28,6 +27,6 @@ Include as much detail as you can:
 
 ## Scope notes
 
-Grammar.lol stores OAuth tokens and proof history locally and talks only to the AI provider you sign in with (OpenAI / xAI). Reports involving token storage, IPC/accessibility surface area, dependency supply chain, or accidental secret leakage are especially welcome.
+Nib stores API keys in Windows Credential Manager, keeps fix history locally, and talks only to the AI provider you connect (Anthropic / OpenAI). Reports involving token storage, IPC/accessibility surface area, dependency supply chain, or accidental secret leakage are especially welcome.
 
 Please do not intentionally access other users’ accounts or production systems that are not yours.

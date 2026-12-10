@@ -1,426 +1,288 @@
 import { useEffect, useState } from "react";
-import { ONBOARDING_FLAG } from "./Onboarding";
+import { listen } from "@tauri-apps/api/event";
+import { getVersion } from "@tauri-apps/api/app";
+import { X } from "lucide-react";
+import { ApiKeyForm } from "../components/ApiKeyForm";
 import {
-  enableAppleIntelligence,
-  getAppleIntelligenceStatus,
-  getAuthStatus,
+  PROVIDERS,
+  errorMessage,
+  getAiStatus,
   getModelSettings,
-  loginWithChatgpt,
+  isSignIn,
+  removeApiKey,
   setModel,
-  signOut,
-  startXaiLogin,
-  waitForXaiLogin,
-  type AppleIntelligenceStatus,
-  type AuthStatus,
+  setProvider,
+  storedProviders,
+  type AiStatus,
   type ModelSettings,
   type ProviderId,
-} from "../lib/auth";
+} from "../lib/ai";
+import { checkLaunchAtLogin, setLaunchAtLogin } from "../lib/permissions";
+import { getCheckerPrefs, setCheckingEnabled, setDictionary } from "../lib/check";
 
-export function Settings() {
-  const [autostart, setAutostart] = useState(true);
-  const [preview, setPreview] = useState(false);
+export function Settings({ onReplayIntro }: { onReplayIntro: () => void }) {
+  const [checking, setChecking] = useState(true);
+  const [autostart, setAutostart] = useState(false);
+  const [version, setVersion] = useState("");
+
+  useEffect(() => {
+    void getCheckerPrefs().then((p) => setChecking(p.enabled));
+    void checkLaunchAtLogin().then(setAutostart);
+    void getVersion().then(setVersion);
+    const off = listen<boolean>("checking-enabled", (e) => setChecking(e.payload));
+    return () => void off.then((f) => f());
+  }, []);
 
   return (
-    <div className="max-w-[720px]">
-      <h1 className="text-[24px] font-medium tracking-tight">Settings</h1>
+    <div>
+      <h1 className="display text-[30px] leading-tight pt-9 pb-6">Settings</h1>
 
-      <AccountSection />
-
-      <Section title="Shortcut">
-        <Row label="Proofread selection">
-          <div className="flex flex-col items-end gap-1">
-            <div className="flex items-center gap-1.5">
-              <Kbd>⇧</Kbd>
-              <span className="text-[11px] text-[var(--text-faint)]">then</span>
-              <Kbd>⇧</Kbd>
-            </div>
-            <div className="text-[11px] text-[var(--text-faint)]">
-              Double-tap Right Shift within 450ms
-            </div>
-          </div>
-        </Row>
-        <Row label="Undo last proof">
-          <div className="flex items-center gap-1.5">
-            <Kbd>⌘</Kbd>
-            <Kbd>⇧</Kbd>
-            <Kbd>Z</Kbd>
-          </div>
-        </Row>
-      </Section>
-
-      <Section title="Behaviour">
-        <Toggle
-          label="Launch at login"
-          hint="Grammar.lol lives in the menu bar"
-          value={autostart}
-          onChange={setAutostart}
+      <Group title="Checking">
+        <Row
+          label="Check as I type"
+          hint="Spelling and grammar in any app, checked on this PC."
+          control={
+            <Switch
+              value={checking}
+              onChange={async (v) => {
+                await setCheckingEnabled(v);
+                setChecking(v);
+              }}
+            />
+          }
         />
-        <Toggle
-          label="Preview before replacing"
-          hint="show a HUD; Enter accepts, Esc cancels"
-          value={preview}
-          onChange={setPreview}
+        <Row
+          label="Start with Windows"
+          hint="Nib waits in the system tray."
+          control={<Switch value={autostart} onChange={async (v) => setAutostart(await setLaunchAtLogin(v))} />}
         />
-      </Section>
+      </Group>
 
-      <Section title="Custom dictionary">
-        <CustomDictionary />
-      </Section>
+      <Group title="AI rewrite" note="optional">
+        <AiSettings />
+      </Group>
 
-      <Section title="Help">
-        <Row label="Replay onboarding">
-          <button
-            onClick={() => {
-              localStorage.removeItem(ONBOARDING_FLAG);
-              window.location.reload();
-            }}
-            className="text-[12.5px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] hover:bg-[var(--sidebar)] cursor-pointer"
-          >
-            Show again
-          </button>
-        </Row>
-      </Section>
+      <Group title="Dictionary">
+        <Dictionary />
+      </Group>
+
+      <footer className="mt-8 px-1 flex items-center gap-3 text-[12px] text-[var(--ink-3)]">
+        <span>Nib {version}</span>
+        <span>·</span>
+        <button onClick={onReplayIntro} className="hover:text-[var(--ink)] cursor-pointer">
+          Replay intro
+        </button>
+      </footer>
     </div>
   );
 }
 
-function AccountSection() {
-  const [status, setStatus] = useState<AuthStatus | null>(null);
-  const [models, setModels] = useState<ModelSettings | null>(null);
-  const [apple, setApple] = useState<AppleIntelligenceStatus | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [xaiCode, setXaiCode] = useState<string | null>(null);
-
-  const refresh = async () => {
-    try {
-      const [s, m, a] = await Promise.all([
-        getAuthStatus(),
-        getModelSettings(),
-        getAppleIntelligenceStatus().catch(
-          (): AppleIntelligenceStatus => ({
-            supported: false,
-            available: false,
-            reason: null,
-          }),
-        ),
-      ]);
-      setStatus(s);
-      setModels(m);
-      setApple(a);
-    } catch {
-      setStatus({
-        signed_in: false,
-        provider: null,
-        label: null,
-        provider_label: null,
-        model: null,
-      });
-      setModels(null);
-    }
-  };
-
-  useEffect(() => {
-    void refresh();
-  }, []);
-
-  async function handleSignOut() {
-    setBusy(true);
-    setError(null);
-    try {
-      await signOut();
-      await refresh();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function connect(provider: ProviderId) {
-    setBusy(true);
-    setError(null);
-    setXaiCode(null);
-    try {
-      await signOut().catch(() => {});
-      if (provider === "apple_intelligence") {
-        await enableAppleIntelligence();
-      } else if (provider === "chatgpt") {
-        await loginWithChatgpt();
-      } else {
-        const start = await startXaiLogin();
-        setXaiCode(start.user_code);
-        await waitForXaiLogin(start.interval, start.expires_in);
-      }
-      setXaiCode(null);
-      await refresh();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-      setXaiCode(null);
-    }
-  }
-
-  async function handleModelChange(model: string) {
-    setBusy(true);
-    setError(null);
-    try {
-      const next = await setModel(model);
-      setModels(next);
-      setStatus((s) => (s ? { ...s, model: next.selected } : s));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const connected = status?.signed_in;
-  const isLocal = status?.provider === "apple_intelligence";
-  const identity =
-    status?.label ||
-    (connected ? "Connected" : "Not connected");
-  const showModelPicker =
-    connected && models && models.models.length > 1 && !isLocal;
-
+function Group({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
   return (
-    <Section title="Account">
-      <Row label="Provider">
-        <span className="text-[13px] text-[var(--text-soft)]">
-          {status?.provider_label ?? "—"}
-        </span>
-      </Row>
-      <Row label="Signed in as">
-        <span className="text-[13px] text-[var(--text-soft)]">{identity}</span>
-      </Row>
-      {showModelPicker && models && (
-        <Row label="Model">
-          <select
-            value={models.selected}
-            disabled={busy}
-            onChange={(e) => void handleModelChange(e.target.value)}
-            className="max-w-[240px] text-[12.5px] px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--text)] outline-none focus:border-[var(--accent)] cursor-pointer disabled:opacity-50"
-          >
-            {models.models.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-        </Row>
-      )}
-      {isLocal && (
-        <Row label="Model">
-          <span className="text-[13px] text-[var(--text-soft)]">
-            On-device (Apple Intelligence)
-          </span>
-        </Row>
-      )}
-      {xaiCode && (
-        <div className="px-5 py-3 text-[13px] text-[var(--text-soft)]">
-          Enter code <span className="font-mono tracking-wider text-[var(--text)]">{xaiCode}</span> in
-          your browser…
-        </div>
-      )}
-      {error && (
-        <div className="px-5 py-3 text-[12.5px] text-red-500">{error}</div>
-      )}
-      <Row label="Actions">
-        <div className="flex flex-wrap gap-2 justify-end">
-          {!connected && (
-            <>
-              {apple?.supported && (
-                <button
-                  disabled={busy || !apple.available}
-                  title={apple.available ? undefined : (apple.reason ?? undefined)}
-                  onClick={() => connect("apple_intelligence")}
-                  className="text-[12.5px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] hover:bg-[var(--sidebar)] cursor-pointer disabled:opacity-50"
-                >
-                  Apple Intelligence
-                </button>
-              )}
-              <button
-                disabled={busy}
-                onClick={() => connect("chatgpt")}
-                className="text-[12.5px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] hover:bg-[var(--sidebar)] cursor-pointer disabled:opacity-50"
-              >
-                {busy ? "…" : "ChatGPT"}
-              </button>
-              <button
-                disabled={busy}
-                onClick={() => connect("xai")}
-                className="text-[12.5px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] hover:bg-[var(--sidebar)] cursor-pointer disabled:opacity-50"
-              >
-                SuperGrok
-              </button>
-            </>
-          )}
-          {connected && (
-            <>
-              {status?.provider !== "apple_intelligence" && apple?.supported && apple.available && (
-                <button
-                  disabled={busy}
-                  onClick={() => connect("apple_intelligence")}
-                  className="text-[12.5px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] hover:bg-[var(--sidebar)] cursor-pointer disabled:opacity-50"
-                >
-                  Switch to Apple
-                </button>
-              )}
-              {status?.provider !== "chatgpt" && (
-                <button
-                  disabled={busy}
-                  onClick={() => connect("chatgpt")}
-                  className="text-[12.5px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] hover:bg-[var(--sidebar)] cursor-pointer disabled:opacity-50"
-                >
-                  Switch to ChatGPT
-                </button>
-              )}
-              {status?.provider !== "xai" && (
-                <button
-                  disabled={busy}
-                  onClick={() => connect("xai")}
-                  className="text-[12.5px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] hover:bg-[var(--sidebar)] cursor-pointer disabled:opacity-50"
-                >
-                  Switch to SuperGrok
-                </button>
-              )}
-              <button
-                disabled={busy}
-                onClick={handleSignOut}
-                className="text-[12.5px] px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] hover:bg-[var(--sidebar)] cursor-pointer disabled:opacity-50"
-              >
-                {isLocal ? "Disconnect" : "Sign out"}
-              </button>
-            </>
-          )}
-        </div>
-      </Row>
-    </Section>
-  );
-}
-
-function CustomDictionary() {
-  const [words, setWords] = useState<string[]>([]);
-  const [input, setInput] = useState("");
-
-  const add = (raw: string) => {
-    const word = raw.trim().replace(/,+$/, "").trim();
-    if (word && !words.includes(word)) setWords((w) => [...w, word]);
-    setInput("");
-  };
-
-  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      add(input);
-    }
-  };
-
-  const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value;
-    if (val.endsWith(",")) {
-      add(val);
-    } else {
-      setInput(val);
-    }
-  };
-
-  return (
-    <>
-      <div className="px-5 py-4 min-h-[80px] flex flex-wrap gap-2 items-start">
-        {words.length === 0 && (
-          <span className="text-[12px] text-[var(--text-faint)] select-none">
-            No words yet — add one below
-          </span>
-        )}
-        {words.map((w) => (
-          <span
-            key={w}
-            className="inline-flex items-center gap-1.5 bg-[var(--bg)] border border-[var(--border)] rounded-full px-2.5 py-0.5 text-[12px] font-mono text-[var(--text)]"
-          >
-            {w}
-            <button
-              onClick={() => setWords((ws) => ws.filter((x) => x !== w))}
-              className="text-[var(--text-faint)] hover:text-[var(--text)] leading-none cursor-pointer"
-            >
-              ×
-            </button>
-          </span>
-        ))}
+    <section className="mb-6">
+      <div className="flex items-baseline gap-2 mb-2.5 px-1">
+        <h2 className="text-[13px] font-semibold text-[var(--ink-2)]">{title}</h2>
+        {note && <span className="text-[12px] text-[var(--ink-3)]">{note}</span>}
       </div>
-      <div className="px-5 py-3">
-        <input
-          value={input}
-          onChange={onChange}
-          onKeyDown={onKeyDown}
-          placeholder="Add a word or phrase…"
-          className="w-full bg-transparent text-[13px] text-[var(--text)] placeholder:text-[var(--text-faint)] outline-none"
-        />
-      </div>
-    </>
-  );
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="mt-10">
-      <h2 className="text-[13px] font-medium text-[var(--text-soft)] uppercase tracking-[0.08em] mb-4">
-        {title}
-      </h2>
-      <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] divide-y divide-[var(--border)]">
+      <div className="rounded-2xl bg-[var(--sheet)] border border-[var(--rule)] shadow-[var(--shadow-sm)] px-5 [&>*:last-child]:border-b-0">
         {children}
       </div>
     </section>
   );
 }
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
+function Row({ label, hint, control }: { label: React.ReactNode; hint?: React.ReactNode; control?: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[1fr_auto] items-center gap-6 px-5 py-3.5">
-      <div className="text-[13.5px] text-[var(--text)]">{label}</div>
-      <div>{children}</div>
+    <div className="flex items-center gap-6 py-4 border-b border-[var(--rule-2)]">
+      <div className="flex-1 min-w-0">
+        <div className="text-[14px] font-medium">{label}</div>
+        {hint && <div className="text-[12px] text-[var(--ink-2)] mt-0.5 truncate">{hint}</div>}
+      </div>
+      {control}
     </div>
   );
 }
 
-function Kbd({ children }: { children: React.ReactNode }) {
+function Switch({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
   return (
-    <kbd className="inline-flex items-center justify-center min-w-[26px] h-[24px] px-1.5 font-mono text-[11px] text-[var(--text)] bg-[var(--bg)] border border-[var(--border)] rounded">
-      {children}
-    </kbd>
+    <button
+      role="switch"
+      aria-checked={value}
+      onClick={() => onChange(!value)}
+      className={`relative h-[22px] w-[38px] shrink-0 rounded-full transition-colors duration-200 cursor-pointer ${
+        value ? "bg-[var(--brand)]" : "bg-[#d5d9e0]"
+      }`}
+    >
+      <span
+        className={`absolute top-[3px] h-[16px] w-[16px] rounded-full bg-white shadow-[0_1px_2px_rgb(0_0_0/0.2)] transition-all duration-200 ${
+          value ? "left-[19px]" : "left-[3px]"
+        }`}
+      />
+    </button>
   );
 }
 
-function Toggle({
-  label,
-  hint,
-  value,
-  onChange,
-}: {
-  label: string;
-  hint: string;
-  value: boolean;
-  onChange: (v: boolean) => void;
-}) {
+const linkBtn = "text-[12.5px] font-medium text-[var(--brand)] hover:underline cursor-pointer";
+
+function AiSettings() {
+  const [status, setStatus] = useState<AiStatus | null>(null);
+  const [models, setModels] = useState<ModelSettings | null>(null);
+  const [stored, setStored] = useState<ProviderId[]>([]);
+  const [adding, setAdding] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = async () => {
+    setError(null);
+    const [s, keys] = await Promise.all([getAiStatus(), storedProviders()]);
+    setStatus(s);
+    setStored(keys);
+    setModels(null);
+    if (s.configured) getModelSettings().then(setModels).catch((e) => setError(errorMessage(e)));
+  };
+
+  useEffect(() => {
+    void refresh();
+  }, []);
+
+  const run = async (fn: () => Promise<unknown>) => {
+    try {
+      await fn();
+      await refresh();
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
+
+  if (!status) return null;
+
+  const others = stored.filter((p) => p !== status.provider);
+  const missing = (Object.keys(PROVIDERS) as ProviderId[]).filter((p) => !stored.includes(p));
+  const showForm = !status.configured || adding;
+
   return (
-    <div className="grid grid-cols-[1fr_auto] items-center gap-6 px-5 py-3.5">
-      <div>
-        <div className="text-[13.5px] text-[var(--text)]">{label}</div>
-        <div className="text-[12px] text-[var(--text-soft)] mt-0.5">{hint}</div>
-      </div>
-      <button
-        onClick={() => onChange(!value)}
-        className={`relative h-[22px] w-[38px] rounded-full transition-colors cursor-pointer ${
-          value ? "bg-[var(--accent)]" : "bg-[var(--border)]"
-        }`}
-      >
-        <span
-          className={`absolute top-[2px] h-[18px] w-[18px] rounded-full bg-white shadow-sm transition-all ${
-            value ? "left-[18px]" : "left-[2px]"
-          }`}
+    <>
+      {status.configured && status.provider && (
+        <Row
+          label={status.provider_label}
+          hint={status.key_hint}
+          control={
+            models ? (
+              <select
+                value={models.selected}
+                onChange={(e) => void run(() => setModel(e.target.value))}
+                className="max-w-[220px] text-[13px] pl-2.5 pr-1 py-1.5 rounded-lg border border-[var(--rule)] bg-[var(--sheet)] outline-none focus:border-[var(--brand)] cursor-pointer"
+              >
+                {models.models.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className="text-[12px] text-[var(--ink-3)]">…</span>
+            )
+          }
         />
-      </button>
+      )}
+
+      {status.configured && (
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 py-3">
+          {others.map((p) => (
+            <button key={p} onClick={() => void run(() => setProvider(p))} className={linkBtn}>
+              Use {PROVIDERS[p].label}
+            </button>
+          ))}
+          {missing.length > 0 && !adding && (
+            <button onClick={() => setAdding(true)} className={linkBtn}>
+              Add another
+            </button>
+          )}
+          <span className="flex-1" />
+          <button
+            onClick={() => void run(() => removeApiKey(status.provider!))}
+            className="text-[12.5px] text-[var(--ink-3)] hover:text-[var(--pen)] cursor-pointer"
+          >
+            {status.provider && isSignIn(status.provider) ? "Sign out" : "Remove key"}
+          </button>
+        </div>
+      )}
+
+      {error && <p className="py-2 text-[12px] text-[var(--pen)]">{error}</p>}
+
+      {showForm && (
+        <div className="relative py-4">
+          {!status.configured && (
+            <p className="text-[12.5px] text-[var(--ink-2)] mb-4 max-w-[460px]">
+              Connect Claude or ChatGPT to rewrite a whole field in one click. Spelling and grammar checks don't need
+              it.
+            </p>
+          )}
+          {adding && (
+            <button
+              onClick={() => setAdding(false)}
+              className="absolute right-0 top-3 p-1 text-[var(--ink-3)] hover:text-[var(--ink)] cursor-pointer"
+              aria-label="Cancel"
+            >
+              <X size={14} />
+            </button>
+          )}
+          <ApiKeyForm
+            initialProvider={missing[0] ?? "anthropic"}
+            onSaved={() => {
+              setAdding(false);
+              void refresh();
+            }}
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
+function Dictionary() {
+  const [words, setWords] = useState<string[]>([]);
+  const [input, setInput] = useState("");
+
+  useEffect(() => {
+    void getCheckerPrefs().then((p) => setWords(p.dictionary));
+  }, []);
+
+  const save = (next: string[]) => {
+    setWords(next);
+    void setDictionary(next);
+  };
+
+  const add = (raw: string) => {
+    const word = raw.trim().replace(/,+$/, "").trim();
+    if (word && !words.includes(word)) save([...words, word]);
+    setInput("");
+  };
+
+  return (
+    <div className="py-4 flex flex-wrap gap-1.5">
+      {words.map((w) => (
+        <span
+          key={w}
+          className="inline-flex items-center gap-1 rounded-full bg-[var(--brand-soft)] text-[var(--brand-2)] pl-2.5 pr-1.5 py-0.5 text-[12.5px] font-medium"
+        >
+          {w}
+          <button
+            onClick={() => save(words.filter((x) => x !== w))}
+            className="opacity-60 hover:opacity-100 cursor-pointer"
+            aria-label={`Remove ${w}`}
+          >
+            <X size={11} />
+          </button>
+        </span>
+      ))}
+      <input
+        value={input}
+        onChange={(e) => (e.target.value.endsWith(",") ? add(e.target.value) : setInput(e.target.value))}
+        onKeyDown={(e) => e.key === "Enter" && add(input)}
+        onBlur={() => input && add(input)}
+        placeholder={words.length ? "Add…" : "Names, jargon, anything Nib shouldn't flag"}
+        className="flex-1 min-w-[160px] bg-transparent text-[13px] py-0.5 outline-none placeholder:text-[var(--ink-3)]"
+      />
     </div>
   );
 }
