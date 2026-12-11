@@ -19,6 +19,7 @@ import {
 } from "../lib/ai";
 import { checkLaunchAtLogin, setLaunchAtLogin } from "../lib/permissions";
 import { getCheckerPrefs, setCheckingEnabled, setDictionary } from "../lib/check";
+import { MAX_STYLE_NOTES, getStyle, setStyle, type Length, type Style, type Tone } from "../lib/api";
 
 export function Settings({ onReplayIntro }: { onReplayIntro: () => void }) {
   const [checking, setChecking] = useState(true);
@@ -60,6 +61,10 @@ export function Settings({ onReplayIntro }: { onReplayIntro: () => void }) {
 
       <Group title="AI rewrite" note="optional">
         <AiSettings />
+      </Group>
+
+      <Group title="Writing style" note="for AI rewrites">
+        <WritingStyle />
       </Group>
 
       <Group title="Dictionary">
@@ -283,6 +288,102 @@ function Dictionary() {
         placeholder={words.length ? "Add…" : "Names, jargon, anything Nib shouldn't flag"}
         className="flex-1 min-w-[160px] bg-transparent text-[13px] py-0.5 outline-none placeholder:text-[var(--ink-3)]"
       />
+    </div>
+  );
+}
+
+const TONES: { id: Tone; label: string; hint: string }[] = [
+  { id: "work_chat", label: "Work chat", hint: "Clear, friendly and firm." },
+  { id: "formal", label: "Formal", hint: "Polished, for leadership or customers." },
+  { id: "casual", label: "Casual", hint: "Relaxed, for teammates you know well." },
+];
+
+const LENGTHS: { id: Length; label: string }[] = [
+  { id: "shorter", label: "Shorter" },
+  { id: "same", label: "Same" },
+];
+
+function WritingStyle() {
+  const [style, setLocal] = useState<Style | null>(null);
+  const [notes, setNotes] = useState("");
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    void getStyle().then((s) => {
+      setLocal(s);
+      setNotes(s.notes);
+    });
+  }, []);
+
+  const save = async (next: Style) => {
+    setLocal(next);
+    await setStyle(next);
+    setSaved(true);
+    setTimeout(() => setSaved(false), 1200);
+  };
+
+  if (!style) return null;
+  const tone = TONES.find((t) => t.id === style.tone) ?? TONES[0];
+
+  return (
+    <>
+      <Row
+        label="Tone"
+        hint={tone.hint}
+        control={<Segmented options={TONES} value={style.tone} onChange={(t) => void save({ ...style, tone: t })} />}
+      />
+      <Row
+        label="Length"
+        hint={style.length === "shorter" ? "Cut filler and repetition." : "Keep it about as long as you wrote it."}
+        control={<Segmented options={LENGTHS} value={style.length} onChange={(l) => void save({ ...style, length: l })} />}
+      />
+      <div className="py-4 border-b border-[var(--rule-2)]">
+        <div className="flex items-baseline gap-2">
+          <div className="text-[14px] font-medium">Your style</div>
+          <span className="text-[12px] text-[var(--ink-3)]">optional</span>
+          <span className="flex-1" />
+          <span className={`text-[11.5px] text-[var(--ok)] transition-opacity ${saved ? "opacity-100" : "opacity-0"}`}>
+            Saved
+          </span>
+        </div>
+        <textarea
+          value={notes}
+          maxLength={MAX_STYLE_NOTES}
+          rows={2}
+          onChange={(e) => setNotes(e.target.value)}
+          onBlur={() => notes !== style.notes && void save({ ...style, notes })}
+          placeholder="e.g. Canadian spelling. No exclamation marks. I sign off with “Thanks”."
+          className="mt-2 w-full resize-none rounded-[10px] border border-[var(--rule)] bg-[var(--sheet)] px-3 py-2 text-[13px] leading-snug outline-none focus:border-[var(--brand)] placeholder:text-[var(--ink-3)]"
+        />
+      </div>
+    </>
+  );
+}
+
+function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: { id: T; label: string }[];
+  value: T;
+  onChange: (v: T) => void;
+}) {
+  return (
+    <div className="inline-flex shrink-0 p-[3px] rounded-[10px] bg-[var(--paper)] border border-[var(--rule)]">
+      {options.map((o) => (
+        <button
+          key={o.id}
+          onClick={() => o.id !== value && onChange(o.id)}
+          className={`px-3 py-1 rounded-[7px] text-[12.5px] cursor-pointer transition-all ${
+            value === o.id
+              ? "bg-[var(--sheet)] text-[var(--ink)] font-medium shadow-[0_1px_2px_rgb(0_0_0/0.08),0_0_0_1px_var(--rule)]"
+              : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+          }`}
+        >
+          {o.label}
+        </button>
+      ))}
     </div>
   );
 }

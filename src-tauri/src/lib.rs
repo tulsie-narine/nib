@@ -17,6 +17,7 @@ mod chatgpt_plan;
 mod checker;
 mod foreground;
 mod migrate;
+mod style;
 mod watcher;
 
 /// Passed by the autostart entry so a login launch stays in the tray.
@@ -203,7 +204,9 @@ pub fn run() {
             ai::remove_api_key,
             ai::get_model_settings,
             ai::set_model,
-            ai::proofread_text,
+            ai::rewrite_text,
+            ai::get_style,
+            ai::set_style,
             chatgpt_plan::chatgpt_login,
             chatgpt_plan::chatgpt_cancel_login,
             watcher::get_check_state,
